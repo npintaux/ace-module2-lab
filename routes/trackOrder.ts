@@ -14,6 +14,30 @@ export function trackOrder () {
     // Truncate id to avoid unintentional RCE
     const id = !utils.isChallengeEnabled(challenges.reflectedXssChallenge) ? String(req.params.id).replace(/[^\w-]+/g, '') : utils.trunc(req.params.id, 60)
 
+    const dangerousPatterns = [
+      /[\[\];\\]/,
+      /require/i,
+      /process/i,
+      /exec/i,
+      /spawn/i,
+      /eval/i,
+      /function/i,
+      /global/i,
+      /constructor/i,
+      /prototype/i,
+      /module/i,
+      /import/i,
+      /fromCharCode/i,
+      /atob/i,
+      /btoa/i,
+      /setTimeout/i,
+      /setInterval/i,
+      /__proto__/
+    ]
+    if (dangerousPatterns.some(pattern => pattern.test(id))) {
+      return res.status(400).json({ error: 'Wrong Param' })
+    }
+
     challengeUtils.solveIf(challenges.reflectedXssChallenge, () => { return utils.contains(id, '<iframe src="javascript:alert(`xss`)">') })
     db.ordersCollection.find({ $where: `this.orderId === '${id}'` }).then((order: any) => {
       const result = utils.queryResultToJson(order)
